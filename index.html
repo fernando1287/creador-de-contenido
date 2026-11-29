@@ -333,7 +333,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 43 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 44 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1757,11 +1757,12 @@ function openScriptTool(presetN,opt){opt=opt||{};
     $('#tpCur').innerHTML=cur?`Plantilla: <b>${esc(cur.name)}</b> <button class="smallbtn" id="tpClear" style="padding:2px 7px">✕ quitar</button>`:'Sin plantilla: escribe el tema.';
     if($('#tpClear'))$('#tpClear').onclick=()=>{cur=null;drawList();upd()}};
   const drawList=()=>{const q=$('#tpSearch').value.trim().toLowerCase(),mine=tpls.filter(t=>(t.canal||'')===canal);
-    const showGen=canal&&(!mine.length||$('#tpGen')?.checked);
+    let showGen=!!(canal&&$('#tpGen')&&$('#tpGen').checked);
     const l=tpls.filter(t=>((t.canal||'')===canal||(showGen&&!t.canal))&&(!q||(t.name+' '+t.story+' '+t.chars+' '+t.style).toLowerCase().includes(q)));
     $('#tpCount').textContent=`(${mine.length})`;
-    $('#tpGenRow').innerHTML=canal?(mine.length?`<label class="check" style="margin:4px 0 0"><input type="checkbox" id="tpGen" ${showGen?'checked':''}> Mostrar también las generales</label>`:`<div class="micro" style="font-size:12px;margin-top:4px">Este canal aún no tiene plantillas propias. Toca <b>➕ Nueva</b>, o <b>⧉</b> en una general para copiarla a este canal.</div>`):'';
+    $('#tpGenRow').innerHTML=canal?`${mine.length?'':`<div class="micro" style="font-size:12px;margin-top:6px">📺 <b>${esc(chLabel(canal).replace(/^📺 /,''))}</b> aún no tiene plantillas propias. Toca <b>➕ Nueva</b> o <b>✨ Crear con Claude</b>.</div>`}<label class="check" style="margin:6px 0 0"><input type="checkbox" id="tpGen" ${showGen?'checked':''}> Ver también las plantillas generales (para copiarlas con ⧉ a este canal)</label>`:'';
     if($('#tpGen'))$('#tpGen').onchange=drawList;
+    $('#tpList').style.display=l.length?'':'none';
     $('#tpList').innerHTML=l.length?l.map(t=>`<div class="tpcard${cur&&cur.id===t.id?' on':''}" data-id="${t.id}"><div class="tpmain"><b>${esc(t.name)}</b><span>${esc(t.story)}</span><i>🎭 ${esc(t.chars||'—')} · ${t.n||10} escenas${canal&&!t.canal?' · 🌐 General':''}</i></div><div class="tpbtns"><button class="smallbtn tpE" title="Editar">✏️</button><button class="smallbtn tpC" title="${canal&&!t.canal?'Copiar a este canal':'Duplicar'}">⧉</button><button class="smallbtn tpD" title="Borrar">🗑</button></div></div>`).join(''):'<div class="micro" style="padding:10px">No hay plantillas con esa búsqueda.</div>';
     $('#tpList').querySelectorAll('.tpcard').forEach(c=>{const t=tpls.find(x=>x.id===c.dataset.id);
       c.querySelector('.tpmain').onclick=()=>{cur=t;$('#gpChars').value=t.chars||'';$('#gpStyle').value=t.style||'';if(t.n)$('#gpN').value=presetN||t.n;if(t.secs)$('#gpSecs').value=t.secs;fixSecs();drawList();upd();toast('Plantilla: '+t.name)};
