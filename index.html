@@ -333,7 +333,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 42 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 43 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1811,15 +1811,23 @@ $('#hdScript').onclick=()=>openScriptTool();
 function imgPrompt(list,o){
   const [w,h]=FORMATS[settings.format]||[720,1280],fmt=settings.format==='9:16'?'vertical 9:16 (1080×1920)':settings.format==='16:9'?'horizontal 16:9 (1920×1080)':'cuadrado 1:1 (1080×1080)';
   const who=[...new Set(list.map(x=>x.s.who).filter(Boolean))];
-  return `Necesito que crees ${list.length} ${list.length>1?'imágenes':'imagen'} para las escenas de un video de redes sociales${o.topic?` sobre "${o.topic}"`:''}.
+  const tot=list.length,pad=n=>String(n).padStart(2,'0');
+  return `Necesito que crees ${tot>1?'imágenes':'imagen'} para las escenas de un video de redes sociales${o.topic?` sobre "${o.topic}"`:''}. Son EXACTAMENTE ${tot} ${tot>1?'imágenes':'imagen'}, una por escena, en este orden: ${list.map(x=>x.n).join(', ')}.
+
+CÓMO TRABAJAR (muy importante):
+1. Haz UNA SOLA imagen a la vez, siguiendo la numeración de la lista de abajo, sin saltarte ninguna y sin cambiar el orden.
+2. Empieza AHORA MISMO con la ${list[0]?'Escena '+list[0].n:'primera'}. No me preguntes nada antes: si algo no está claro, decide tú.
+3. Arriba de cada imagen escribe solo: "Escena N (X de ${tot})" y el nombre de archivo escena-NN.png.
+4. En cuanto termines una imagen, sigue tú solo con la siguiente de la lista, sin esperar a que te lo pida. Si por límite de tu sistema tienes que detenerte, termina con la frase "Escribe SIGUE para la Escena N" y cuando yo escriba SIGUE continúa exactamente donde te quedaste.
+5. No repitas imágenes ya hechas ni me des explicaciones largas: solo la imagen y su número.
+6. Al terminar la última, escribe "✅ Listas las ${tot} imágenes" y, si puedes, dame un ZIP con todas, nombradas escena-01.png, escena-02.png… según su número de escena.
+
 Formato de TODAS: ${fmt}.
 Estilo visual: ${o.style||'realista, cinematográfico, con buena iluminación'}. Mantén el mismo estilo en todas${who.length?` y que cada personaje se vea siempre igual (${who.join(', ')})`:''}.
 No pongas texto, letras ni subtítulos dentro de las imágenes.
-Créalas una por una, en orden, y escribe arriba de cada una "Escena N" con su número. Si te detienes, continúa cuando te diga "sigue".
 
-${list.map(x=>`Escena ${x.n}: ${x.s.idea||('una imagen que ilustre: '+(x.s.text||'escena del video'))}${x.s.who?` (en esta escena habla: ${x.s.who})`:''}`).join('\n')}
-
-Al terminar todas, si puedes, junta las imágenes en un archivo ZIP con los nombres escena-01.png, escena-02.png… usando el número de cada escena.`}
+LISTA DE IMÁGENES (en este orden):
+${list.map((x,k)=>`${k+1}. Escena ${x.n} → escena-${pad(x.n)}.png: ${x.s.idea||('una imagen que ilustre: '+(x.s.text||'escena del video'))}${x.s.who?` (en esta escena habla: ${x.s.who})`:''}`).join('\n')}`}
 function openImgAI(){
   const all=scenes.map((s,i)=>({s,n:i+1}));
   if(!all.some(x=>x.s.text||x.s.idea))return toast('Primero crea las escenas (por ejemplo con 📝 Guion IA) para saber qué imágenes hacen falta.');
@@ -1833,6 +1841,7 @@ function openImgAI(){
    <details><summary class="micro" style="cursor:pointer">Ver el prompt</summary><textarea id="iaPrompt" readonly style="min-height:170px;margin-top:6px"></textarea></details>
    <div class="row" style="margin-top:8px"><button class="btn primary" id="iaGo" style="justify-content:center">Ir a ChatGPT ↗</button><button class="btn" id="iaCopy" style="justify-content:center">📋 Copiar</button></div>
    <button class="btn" id="iaFile" style="margin-top:6px;width:100%;justify-content:center">⬇️ Guardar como archivo</button>
+   <div class="micro" style="font-size:12px;margin-top:6px">ChatGPT hace las imágenes <b>una por una, en orden</b>. Si se detiene, escríbele <b>SIGUE</b> y continúa con la que sigue. <button class="smallbtn" id="iaSigue" style="padding:3px 8px">📋 Copiar "SIGUE"</button></div>
    <div class="gpstep">2 · Cuando tengas las imágenes</div>
    <label class="btn primary" style="width:100%;justify-content:center">📥 Cargar imágenes en sus escenas<input type="file" id="iaIn" accept="image/*,.zip,application/zip" multiple hidden></label>
    <div class="micro" style="font-size:12px;margin-top:6px">Puedes elegir varias imágenes o el ZIP. Si el nombre trae el número (escena-03.png, 3.jpg) va a esa escena; si no, se acomodan en orden de descarga en las escenas que falten.</div>
@@ -1844,6 +1853,7 @@ function openImgAI(){
   $('#iaCopy').onclick=()=>{if(!$('#iaPrompt').value)return toast('No hay imágenes que pedir.');copyText($('#iaPrompt').value)};
   $('#iaGo').onclick=()=>{const t=$('#iaPrompt').value;if(!t)return toast('No hay imágenes que pedir.');try{navigator.clipboard&&navigator.clipboard.writeText(t)}catch{}
     window.open('https://chatgpt.com/?q='+encodeURIComponent(t),'_blank','noopener');toast('Abriendo ChatGPT… (también copié el prompt, por si no aparece escrito)',5000)};
+  $('#iaSigue').onclick=()=>copyText('SIGUE');
   $('#iaFile').onclick=()=>{const t=$('#iaPrompt').value;if(!t)return toast('No hay imágenes que pedir.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=`imagenes-${pick().length}-escenas.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   $('#iaIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await placeImages(fs)};
 }
