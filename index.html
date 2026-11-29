@@ -40,6 +40,7 @@ select{background:#10161e;color:var(--text);border:1px solid var(--line);border-
 .scinfo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12px}.scinfo .who{font-weight:700;color:#ffb27a;background:#2a1c14;border-radius:20px;padding:3px 9px}.scinfo .idea{color:var(--muted);flex:1;min-width:120px}.scinfo .smallbtn{padding:4px 8px}
 .gpbox textarea{width:100%;font-size:12px}.gpbox input{width:100%;background:#10161e;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px}.gpbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gpbox label{font-size:12px;color:var(--muted);display:grid;gap:3px}.gpbox label.check{display:flex;align-items:center;gap:8px;margin-top:6px}.gpstep{font-weight:800;font-size:13px;margin:10px 0 4px}
 .numgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}.nbtn{padding:11px 0;border-radius:11px;background:#202a36;border:1px solid var(--line);font-weight:800;font-size:15px}.nbtn:active,.nbtn:hover{background:linear-gradient(135deg,#ff5fa2,#ff9a3c);border-color:transparent}
+.chfix{display:flex;align-items:center;gap:8px;background:#2a1c14;border:1px solid #ff9a3c66;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}.chfix b{flex:1;color:#ffb27a}.chfix .smallbtn{padding:3px 8px}
 .gpsel{width:100%;background:#10161e;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:3px}
 .tprow{display:flex;gap:6px}.tprow input{flex:1}.tplist{max-height:250px;overflow:auto;display:grid;gap:6px;margin-top:6px;padding-right:2px}.tpcard{display:flex;gap:6px;align-items:flex-start;background:#10161e;border:1px solid var(--line);border-radius:11px;padding:8px}.tpcard.on{border-color:#ff9a3c;background:#2a1c14}.tpmain{flex:1;display:grid;gap:2px;cursor:pointer;min-width:0}.tpmain b{font-size:13px}.tpmain span{font-size:11px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tpmain i{font-size:11px;color:#ffb27a;font-style:normal}.tpbtns{display:grid;gap:4px}.tpbtns .smallbtn{padding:4px 7px}.tpedit{background:#151c25;border:1px solid #ff9a3c66;border-radius:12px;padding:10px;margin-top:8px;display:grid;gap:6px}
 .nmode button{flex:1;padding:9px 4px;border-radius:8px;background:none;font-weight:700;font-size:13px;color:var(--muted)}.nmode button.on{background:linear-gradient(135deg,#ff5fa2,#ff9a3c);color:#fff}
@@ -333,7 +334,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 44 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 45 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1715,21 +1716,24 @@ function openScriptTool(presetN,opt){opt=opt||{};
   const chans=((portalChannels&&portalChannels.length)?portalChannels:[{i:0,n:'Misterios y Enigmas'},{i:1,n:'El Observador'}]).map(x=>({i:String(x.i),n:chanName(x.i)}));
   let canal=opt.canal!=null?String(opt.canal):saved.canal!=null?String(saved.canal):(pctx&&pctx.c!=null&&pctx.c!==''?String(pctx.c):(chans[0]?chans[0].i:''));
   const chOpts=sel=>`<option value="">🌐 Generales (todos los canales)</option>${chans.map(c=>`<option value="${esc(c.i)}" ${c.i===sel?'selected':''}>📺 ${esc(c.n)}</option>`).join('')}`;
+  const fixedCh=!!(pctx&&pctx.c!=null&&pctx.c!==''&&opt.canal==null&&String(canal)===String(pctx.c));
   const chLabel=v=>v?('📺 '+(chans.find(c=>c.i===v)?.n||'Canal')):'🌐 General';
   const topic=saved.topic||(pctx&&pctx.titulo)||'';
   openProj('📝 Guion por escenas',`<div class="gpbox">
    <p class="micro" style="margin:0;font-size:12px">Elige una plantilla y cuántas escenas quieres. La app arma el prompt para ChatGPT, Claude o Gemini; la IA devuelve <b>cada frase de cada personaje separada</b> y aquí la pegas para que <b>cada frase entre en su propia escena</b>.</p>
    <div class="gpstep">1 · Plantilla <span class="micro" id="tpCount"></span></div>
-   <label style="margin-bottom:6px">Canal<select id="tpCanal" class="gpsel">${chOpts(canal)}</select></label>
+   ${fixedCh?`<div class="chfix">📺 Plantillas de <b>${esc(chLabel(canal).replace(/^📺 /,''))}</b><button class="smallbtn" id="tpUnfix" title="Ver otros canales">cambiar</button></div>`:''}
+   <label style="margin-bottom:6px;${fixedCh?'display:none':''}" id="tpCanalL">Canal<select id="tpCanal" class="gpsel">${chOpts(canal)}</select></label>
    <div class="tprow"><input id="tpSearch" placeholder="🔎 Buscar plantilla…"><button class="smallbtn" id="tpNew">➕ Nueva</button></div>
    <div class="tprow" style="margin-top:6px"><button class="smallbtn" id="tpClaude" style="flex:1">✨ Crear con Claude</button><button class="smallbtn" id="tpPasteT" style="flex:1">📥 Pegar plantilla</button></div>
    <div class="tpedit hidden" id="tpCl"><label>¿De qué quieres la plantilla? (opcional, puedes decírselo a Claude allá)<textarea id="tcIdea" style="min-height:70px" placeholder="Ej: casos reales de desapariciones misteriosas, con un testigo que cuenta lo que vio…"></textarea></label><button class="btn primary" id="tcGo" style="justify-content:center">Ir a Claude ↗</button><div class="micro" style="font-size:12px">Claude te hará preguntas si hace falta. Al terminar te dará un <b>enlace</b>: tócalo y la plantilla se guarda sola en este canal. Si el enlace no abre la app, copia el bloque "PLANTILLA" y toca 📥 Pegar plantilla.</div></div>
    <div class="tpedit hidden" id="tpPs"><label>Pega aquí lo que te dio Claude<textarea id="tpPsIn" style="min-height:110px" placeholder="PLANTILLA&#10;NOMBRE: …&#10;HISTORIA: …&#10;PERSONAJES: …"></textarea></label><div class="row"><button class="btn" id="tpPsClip" style="justify-content:center">📋 Del portapapeles</button><button class="btn primary" id="tpPsSave" style="justify-content:center">💾 Guardar en el canal</button></div></div>
    <div id="tpGenRow"></div><div class="tplist" id="tpList"></div>
-   <div class="tpedit hidden" id="tpEdit">
+   <button class="btn primary" id="tpAddBig" style="width:100%;justify-content:center;margin-top:8px"></button>
+   <div class="tpedit hidden" id="tpEdit"><div class="gpstep" id="teHead" style="margin:0"></div>
      <label>Para el canal<select id="teCanal" class="gpsel"></select></label>
      <label>Nombre de la plantilla<input id="teName" placeholder="Ej: 🎭 Traición en la familia"></label>
-     <label>¿Qué debe pasar en la historia?<textarea id="teStory" style="min-height:90px" placeholder="Ej: Dos hermanos discuten por la herencia, uno traiciona al otro, al final se descubre un secreto…"></textarea></label>
+     <label>Escribe o pega tu prompt: ¿de qué trata y qué debe pasar en la historia?<textarea id="teStory" style="min-height:120px" placeholder="Ej: Dos hermanos discuten por la herencia, uno traiciona al otro, al final se descubre un secreto…"></textarea></label>
      <label>Personajes<input id="teChars" placeholder="Ej: Narrador, Hermano mayor, Hermano menor, La madre"></label>
      <label>Estilo<input id="teStyle" placeholder="Ej: dramático, con suspenso"></label>
      <div class="row"><label>Escenas<input id="teN" type="number" min="2" max="100"></label><label>Segundos<input id="teSecs" type="number" min="10" max="900"></label></div>
@@ -1759,7 +1763,7 @@ function openScriptTool(presetN,opt){opt=opt||{};
   const drawList=()=>{const q=$('#tpSearch').value.trim().toLowerCase(),mine=tpls.filter(t=>(t.canal||'')===canal);
     let showGen=!!(canal&&$('#tpGen')&&$('#tpGen').checked);
     const l=tpls.filter(t=>((t.canal||'')===canal||(showGen&&!t.canal))&&(!q||(t.name+' '+t.story+' '+t.chars+' '+t.style).toLowerCase().includes(q)));
-    $('#tpCount').textContent=`(${mine.length})`;
+    $('#tpCount').textContent=`(${mine.length})`;$('#tpAddBig').textContent=`➕ Agregar prompt a ${canal?chLabel(canal):'🌐 Generales'}`;
     $('#tpGenRow').innerHTML=canal?`${mine.length?'':`<div class="micro" style="font-size:12px;margin-top:6px">📺 <b>${esc(chLabel(canal).replace(/^📺 /,''))}</b> aún no tiene plantillas propias. Toca <b>➕ Nueva</b> o <b>✨ Crear con Claude</b>.</div>`}<label class="check" style="margin:6px 0 0"><input type="checkbox" id="tpGen" ${showGen?'checked':''}> Ver también las plantillas generales (para copiarlas con ⧉ a este canal)</label>`:'';
     if($('#tpGen'))$('#tpGen').onchange=drawList;
     $('#tpList').style.display=l.length?'':'none';
@@ -1770,16 +1774,17 @@ function openScriptTool(presetN,opt){opt=opt||{};
       c.querySelector('.tpC').onclick=()=>{const toCh=canal&&!t.canal;const n={...t,id:'t'+Date.now(),canal,name:toCh?t.name:t.name+' (copia)'};tpls.splice(tpls.indexOf(t)+1,0,n);tplSave(tpls);drawList();edit(n)};
       c.querySelector('.tpD').onclick=()=>{if(!confirm(`¿Borrar la plantilla "${t.name}"?`))return;tpls=tpls.filter(x=>x!==t);if(cur===t)cur=null;tplSave(tpls);drawList();upd()}})};
   const edit=t=>{editing=t;const v=vals();$('#tpEdit').classList.remove('hidden');
-    $('#teCanal').innerHTML=chOpts(t?(t.canal||''):canal);
+    $('#teCanal').innerHTML=chOpts(t?(t.canal||''):canal);$('#teCanal').parentNode.style.display=$('#tpCanalL').style.display==='none'?'none':'';$('#teHead').textContent=t?'✏️ Editar prompt':`➕ Nuevo prompt para ${canal?chLabel(canal):'🌐 Generales'}`;
     $('#teName').value=t?t.name:'';$('#teStory').value=t?t.story:'';$('#teChars').value=t?t.chars:v.chars;$('#teStyle').value=t?t.style:v.style;$('#teN').value=t?t.n||10:v.n;$('#teSecs').value=t?t.secs||60:v.secs;
     $('#tpEdit').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#teName').focus(),250)};
-  $('#tpNew').onclick=()=>edit(null);
+  $('#tpNew').onclick=()=>edit(null);$('#tpAddBig').onclick=()=>edit(null);
   $('#teCancel').onclick=()=>{editing=null;$('#tpEdit').classList.add('hidden')};
   $('#teSave').onclick=()=>{const name=$('#teName').value.trim(),story=$('#teStory').value.trim();if(!name||!story)return toast('Escribe el nombre y qué debe pasar en la historia.');
     const d={canal:$('#teCanal').value,name,story,chars:$('#teChars').value.trim(),style:$('#teStyle').value.trim(),n:Math.max(2,Math.min(100,+$('#teN').value||10)),secs:Math.max(10,+$('#teSecs').value||60)};
     if(editing)Object.assign(editing,d);else{editing={id:'t'+Date.now(),...d};tpls.unshift(editing)}
     tplSave(tpls);if(d.canal!==canal&&d.canal){canal=d.canal;$('#tpCanal').value=canal}cur=editing;$('#gpChars').value=d.chars;$('#gpStyle').value=d.style;$('#gpN').value=presetN||d.n;$('#gpSecs').value=d.secs;fixSecs();editing=null;$('#tpEdit').classList.add('hidden');$('#tpSearch').value='';drawList();upd();toast('💾 Plantilla guardada')};
   $('#tpSearch').oninput=drawList;
+  if($('#tpUnfix'))$('#tpUnfix').onclick=()=>{$('#tpCanalL').style.display='';$('#tpUnfix').parentNode.remove()};
   $('#tpClaude').onclick=()=>{$('#tpPs').classList.add('hidden');$('#tpCl').classList.toggle('hidden')};
   $('#tpPasteT').onclick=()=>{$('#tpCl').classList.add('hidden');$('#tpPs').classList.toggle('hidden')};
   $('#tcGo').onclick=()=>{const chn=canal?(chans.find(c=>c.i===canal)?.n||'mi canal'):'';const mine=tpls.filter(t=>(t.canal||'')===canal).map(t=>t.name).slice(0,25);
