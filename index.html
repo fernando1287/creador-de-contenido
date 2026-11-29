@@ -332,7 +332,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 40 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 41 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1669,13 +1669,49 @@ async function scriptToScenes(items,opt){
   toast(`✓ ${items.length} escena${items.length>1?'s':''} creada${items.length>1?'s':''}${nChars?` · ${nChars} personaje${nChars>1?'s':''} con su propia voz`:''}. Ahora agrega una foto o video a cada una.`,6500);
   if(opt.voices&&items.length){await sleep(700);$('#ttsAll').click()}
 }
-function openScriptTool(presetN){
+const APP_BASE=location.origin+location.pathname.replace(/index\.html$/,'');
+function claudeTplPrompt(o){
+  return `Hola Claude. Ayúdame a crear una PLANTILLA DE PROMPT para mi app "Creador de Contenido", con la que hago videos cortos (TikTok, Reels, Shorts) escena por escena.
+${o.chn?`Es para mi canal "${o.chn}".`:'Es una plantilla general para todos mis canales.'}${o.mine.length?`\nEse canal ya tiene estas plantillas (no las repitas): ${o.mine.join('; ')}.`:''}
+${o.idea?`Lo que quiero: ${o.idea}`:'Primero pregúntame de qué quiero que trate y cómo quiero que sea.'}
+
+Una plantilla tiene:
+- NOMBRE: corto, con un emoji al inicio.
+- HISTORIA: qué debe pasar en el video de principio a fin (gancho, desarrollo, momento fuerte y cierre), en 2 a 5 frases.
+- PERSONAJES: separados por coma (puede incluir Narrador).
+- ESTILO: pocas palabras (ej: misterioso, con suspenso).
+- ESCENAS: número de escenas sugerido.
+- SEGUNDOS: duración total sugerida.
+
+Platica conmigo lo que haga falta. Cuando la plantilla esté lista, dame DOS cosas:
+1) Un enlace para guardarla en mi app, exactamente con esta forma, con cada texto codificado para URL (espacios como %20, acentos, ñ, comas y signos codificados):
+${APP_BASE}?plantilla=1&canal=${encodeURIComponent(o.canal||'')}&nombre=...&historia=...&personajes=...&estilo=...&escenas=...&segundos=...
+2) La misma plantilla en un bloque de código, así:
+PLANTILLA
+NOMBRE: ...
+HISTORIA: ...
+PERSONAJES: ...
+ESTILO: ...
+ESCENAS: ...
+SEGUNDOS: ...`}
+function parseTplText(raw){
+  let t=String(raw||'').trim();if(!t)return null;
+  const m=t.match(/[?&]plantilla=1[^\s)\]]*/);
+  if(m){try{const q=new URLSearchParams(m[0].replace(/^[?&]/,'').replace(/\+/g,'%20'));const d=tplFromQuery(q);if(d)return d}catch{}}
+  t=t.replace(/```[a-z]*|```/gi,'').replace(/\*\*/g,'');const o={};let last=null;
+  for(const line of t.split('\n')){const x=line.match(/^\s*[-•]?\s*(NOMBRE|HISTORIA|PERSONAJES|ESTILO|ESCENAS|SEGUNDOS|DURACION|DURACIÓN|CANAL)\s*[:：]\s*(.*)$/i);
+    if(x){last=x[1].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(last==='DURACION')last='SEGUNDOS';o[last]=x[2].trim()}else if(last&&line.trim()&&!/^PLANTILLA\s*$/i.test(line.trim()))o[last]+=' '+line.trim()}
+  if(!o.NOMBRE||!o.HISTORIA)return null;
+  return{name:o.NOMBRE,story:o.HISTORIA,chars:o.PERSONAJES||'',style:o.ESTILO||'',n:Math.max(2,Math.min(100,parseInt(o.ESCENAS)||10)),secs:Math.max(10,parseInt(o.SEGUNDOS)||60)}}
+function tplFromQuery(q){const g=k=>(q.get(k)||'').trim();if(!g('nombre')||!g('historia'))return null;
+  return{canal:g('canal'),name:g('nombre'),story:g('historia'),chars:g('personajes'),style:g('estilo'),n:Math.max(2,Math.min(100,parseInt(g('escenas'))||10)),secs:Math.max(10,parseInt(g('segundos'))||60)}}
+function openScriptTool(presetN,opt){opt=opt||{};
   const ctxKey=pctx?String(pctx.tema||'')+'|'+String(pctx.c??''):'';
   let saved=guionState&&(guionState.ctx||'')===ctxKey?{...guionState}:{};
   if(presetN)saved.n=presetN;
-  let tpls=tplLoad(),cur=tpls.find(t=>t.id===saved.tpl)||null,editing=null;
+  let tpls=tplLoad(),cur=tpls.find(t=>t.id===(opt.tpl||saved.tpl))||null,editing=null;
   const chans=((portalChannels&&portalChannels.length)?portalChannels:[{i:0,n:'Misterios y Enigmas'},{i:1,n:'El Observador'}]).map(x=>({i:String(x.i),n:chanName(x.i)}));
-  let canal=saved.canal!=null?String(saved.canal):(pctx&&pctx.c!=null&&pctx.c!==''?String(pctx.c):(chans[0]?chans[0].i:''));
+  let canal=opt.canal!=null?String(opt.canal):saved.canal!=null?String(saved.canal):(pctx&&pctx.c!=null&&pctx.c!==''?String(pctx.c):(chans[0]?chans[0].i:''));
   const chOpts=sel=>`<option value="">🌐 Generales (todos los canales)</option>${chans.map(c=>`<option value="${esc(c.i)}" ${c.i===sel?'selected':''}>📺 ${esc(c.n)}</option>`).join('')}`;
   const chLabel=v=>v?('📺 '+(chans.find(c=>c.i===v)?.n||'Canal')):'🌐 General';
   const topic=saved.topic||(pctx&&pctx.titulo)||'';
@@ -1684,6 +1720,9 @@ function openScriptTool(presetN){
    <div class="gpstep">1 · Plantilla <span class="micro" id="tpCount"></span></div>
    <label style="margin-bottom:6px">Canal<select id="tpCanal" class="gpsel">${chOpts(canal)}</select></label>
    <div class="tprow"><input id="tpSearch" placeholder="🔎 Buscar plantilla…"><button class="smallbtn" id="tpNew">➕ Nueva</button></div>
+   <div class="tprow" style="margin-top:6px"><button class="smallbtn" id="tpClaude" style="flex:1">✨ Crear con Claude</button><button class="smallbtn" id="tpPasteT" style="flex:1">📥 Pegar plantilla</button></div>
+   <div class="tpedit hidden" id="tpCl"><label>¿De qué quieres la plantilla? (opcional, puedes decírselo a Claude allá)<textarea id="tcIdea" style="min-height:70px" placeholder="Ej: casos reales de desapariciones misteriosas, con un testigo que cuenta lo que vio…"></textarea></label><button class="btn primary" id="tcGo" style="justify-content:center">Ir a Claude ↗</button><div class="micro" style="font-size:12px">Claude te hará preguntas si hace falta. Al terminar te dará un <b>enlace</b>: tócalo y la plantilla se guarda sola en este canal. Si el enlace no abre la app, copia el bloque "PLANTILLA" y toca 📥 Pegar plantilla.</div></div>
+   <div class="tpedit hidden" id="tpPs"><label>Pega aquí lo que te dio Claude<textarea id="tpPsIn" style="min-height:110px" placeholder="PLANTILLA&#10;NOMBRE: …&#10;HISTORIA: …&#10;PERSONAJES: …"></textarea></label><div class="row"><button class="btn" id="tpPsClip" style="justify-content:center">📋 Del portapapeles</button><button class="btn primary" id="tpPsSave" style="justify-content:center">💾 Guardar en el canal</button></div></div>
    <div id="tpGenRow"></div><div class="tplist" id="tpList"></div>
    <div class="tpedit hidden" id="tpEdit">
      <label>Para el canal<select id="teCanal" class="gpsel"></select></label>
@@ -1738,11 +1777,23 @@ function openScriptTool(presetN){
     if(editing)Object.assign(editing,d);else{editing={id:'t'+Date.now(),...d};tpls.unshift(editing)}
     tplSave(tpls);if(d.canal!==canal&&d.canal){canal=d.canal;$('#tpCanal').value=canal}cur=editing;$('#gpChars').value=d.chars;$('#gpStyle').value=d.style;$('#gpN').value=presetN||d.n;$('#gpSecs').value=d.secs;fixSecs();editing=null;$('#tpEdit').classList.add('hidden');$('#tpSearch').value='';drawList();upd();toast('💾 Plantilla guardada')};
   $('#tpSearch').oninput=drawList;
+  $('#tpClaude').onclick=()=>{$('#tpPs').classList.add('hidden');$('#tpCl').classList.toggle('hidden')};
+  $('#tpPasteT').onclick=()=>{$('#tpCl').classList.add('hidden');$('#tpPs').classList.toggle('hidden')};
+  $('#tcGo').onclick=()=>{const chn=canal?(chans.find(c=>c.i===canal)?.n||'mi canal'):'';const mine=tpls.filter(t=>(t.canal||'')===canal).map(t=>t.name).slice(0,25);
+    const url='https://claude.ai/new?q='+encodeURIComponent(claudeTplPrompt({canal,chn,mine,idea:$('#tcIdea').value.trim()}));
+    try{navigator.clipboard&&navigator.clipboard.writeText(decodeURIComponent(url.split('q=')[1]))}catch{}
+    window.open(url,'_blank','noopener');toast('Abriendo Claude… (también copié el mensaje, por si no aparece escrito)',5000)};
+  $('#tpPsClip').onclick=async()=>{try{$('#tpPsIn').value=await navigator.clipboard.readText()}catch{toast('No pude leer el portapapeles; mantén presionado el cuadro → Pegar.')}};
+  $('#tpPsSave').onclick=()=>{const d=parseTplText($('#tpPsIn').value);if(!d)return toast('No encontré NOMBRE e HISTORIA en ese texto.');
+    if(d.canal==null||d.canal==='')d.canal=canal;const t={id:'t'+Date.now(),...d};tpls=tplLoad();tpls.unshift(t);tplSave(tpls);
+    canal=t.canal;$('#tpCanal').value=canal;cur=t;$('#gpChars').value=t.chars;$('#gpStyle').value=t.style;$('#gpN').value=presetN||t.n;$('#gpSecs').value=t.secs;fixSecs();
+    $('#tpPs').classList.add('hidden');$('#tpPsIn').value='';drawList();upd();toast('💾 Plantilla guardada en '+chLabel(canal))};
   $('#tpCanal').onchange=()=>{canal=$('#tpCanal').value;if(cur&&(cur.canal||'')!==canal&&cur.canal){cur=null;$('#gpChars').value='';$('#gpStyle').value=''}$('#tpSearch').value='';drawList();upd()};
   $('#tpExport').onclick=()=>{const b=new Blob([JSON.stringify({app:'creador-de-contenido',tipo:'plantillas',plantillas:tpls},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='plantillas-guion.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   $('#tpImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());const l=(d.plantillas||d).filter(x=>x&&x.name&&x.story);if(!l.length)throw 0;const have=new Set(tpls.map(t=>t.name+'|'+t.story));let n=0;l.forEach(x=>{if(!have.has(x.name+'|'+x.story)){tpls.push({id:'t'+Date.now()+'_'+n,canal:x.canal!=null?String(x.canal):'',name:x.name,story:x.story,chars:x.chars||'',style:x.style||'',n:+x.n||10,secs:+x.secs||60});n++}});tplSave(tpls);drawList();toast(`Se agregaron ${n} plantilla${n===1?'':'s'}.`)}catch{toast('Ese archivo no tiene plantillas.')}};
   const fixSecs=()=>{const n=+$('#gpN').value||10;if((+$('#gpSecs').value||0)<n*4)$('#gpSecs').value=n*5};
-  ['#gpTopic','#gpChars','#gpSecs','#gpStyle'].forEach(k=>$(k).oninput=upd);$('#gpN').oninput=()=>{fixSecs();upd()};$('#gpN').onchange=()=>{fixSecs();upd()};fixSecs();drawList();upd();
+  ['#gpTopic','#gpChars','#gpSecs','#gpStyle'].forEach(k=>$(k).oninput=upd);$('#gpN').oninput=()=>{fixSecs();upd()};$('#gpN').onchange=()=>{fixSecs();upd()};if(opt.tpl&&cur){$('#gpChars').value=cur.chars||'';$('#gpStyle').value=cur.style||'';$('#gpN').value=cur.n||10;$('#gpSecs').value=cur.secs||60}
+  fixSecs();drawList();upd();
   $('#gpCopy').onclick=()=>{if(!cur&&!$('#gpTopic').value.trim()){toast('Elige una plantilla o escribe el tema del video.');$('#gpTopic').focus();return}upd();copyText($('#gpPrompt').value);$('#gpMsg').textContent='Prompt copiado. Pégalo en la IA y luego pega aquí su respuesta.'};
   const check=()=>{const it=parseScript($('#gpIn').value);$('#gpMsg').textContent=it.length?`Encontré ${it.length} escena${it.length>1?'s':''}${new Set(it.map(x=>x.who).filter(Boolean)).size?' de '+[...new Set(it.map(x=>x.who).filter(Boolean))].join(', '):''}.`:'';return it};
   $('#gpIn').oninput=check;
@@ -1985,6 +2036,11 @@ const lsJSON=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{ret
 const portalChannels=lsJSON('portal-canales',null);
 const inPortal=!!portalChannels||/portal-madre-de-canales/.test(location.hostname);
 const urlQ=new URLSearchParams(location.search);
+if(urlQ.get('plantilla')){setTimeout(()=>{try{const d=tplFromQuery(urlQ);
+  ['plantilla','canal','nombre','historia','personajes','estilo','escenas','segundos'].forEach(k=>urlQ.delete(k));history.replaceState(null,'',location.pathname+(urlQ.toString()?'?'+urlQ:'')+location.hash);
+  if(!d)return toast('El enlace de la plantilla venía incompleto. Copia el bloque PLANTILLA y usa 📥 Pegar plantilla.',7000);
+  const l=tplLoad();let t=l.find(x=>x.name===d.name&&x.story===d.story);if(!t){t={id:'t'+Date.now(),...d};l.unshift(t);tplSave(l)}
+  openScriptTool(0,{canal:t.canal||'',tpl:t.id});toast('💾 Plantilla de Claude guardada: '+t.name,5000)}catch(e){console.error(e)}},1200)}
 let pctx=null;
 (()=>{const t=lsJSON('portal-tema-actual',null);if(!t)return;
   if(urlQ.get('tema')&&t.tema===urlQ.get('tema'))pctx=t;else if(urlQ.get('canal')!==null&&String(t.c)===urlQ.get('canal'))pctx=t})();
