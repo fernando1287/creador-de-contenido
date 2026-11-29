@@ -249,6 +249,7 @@ a.smallbtn{color:inherit;text-decoration:none}
             <button class="pvb" id="hdNew"><span class="pi">➕</span><span class="pl">Nuevo</span></button>
             <button class="pvb" id="hdImport"><span class="pi">🤖</span><span class="pl">Importar</span></button>
             <button class="pvb" id="hdScript"><span class="pi">📝</span><span class="pl">Guion IA</span></button>
+            <button class="pvb" id="hdImgAI"><span class="pi">🎨</span><span class="pl">Imágenes IA</span></button>
           </div>
           <div class="preview" id="preview"><canvas id="canvas" width="720" height="1280"></canvas></div>
           <div class="pvside">
@@ -332,7 +333,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 41 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 42 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1668,6 +1669,7 @@ async function scriptToScenes(items,opt){
   const nChars=new Set(items.map(x=>x.who).filter(Boolean)).size;
   toast(`✓ ${items.length} escena${items.length>1?'s':''} creada${items.length>1?'s':''}${nChars?` · ${nChars} personaje${nChars>1?'s':''} con su propia voz`:''}. Ahora agrega una foto o video a cada una.`,6500);
   if(opt.voices&&items.length){await sleep(700);$('#ttsAll').click()}
+  if(items.some(x=>x.idea))setTimeout(()=>toast('Siguiente paso: toca 🎨 Imágenes IA para pedir las imágenes de cada escena.',6000),opt.voices?7000:6600);
 }
 const APP_BASE=location.origin+location.pathname.replace(/index\.html$/,'');
 function claudeTplPrompt(o){
@@ -1805,6 +1807,72 @@ function openScriptTool(presetN,opt){opt=opt||{};
   $('#gpAdd').onclick=()=>go(false);$('#gpReplace').onclick=()=>go(true);
 }
 $('#hdScript').onclick=()=>openScriptTool();
+/* ---------- imágenes con IA: prompt por escena + cargarlas en su escena ---------- */
+function imgPrompt(list,o){
+  const [w,h]=FORMATS[settings.format]||[720,1280],fmt=settings.format==='9:16'?'vertical 9:16 (1080×1920)':settings.format==='16:9'?'horizontal 16:9 (1920×1080)':'cuadrado 1:1 (1080×1080)';
+  const who=[...new Set(list.map(x=>x.s.who).filter(Boolean))];
+  return `Necesito que crees ${list.length} ${list.length>1?'imágenes':'imagen'} para las escenas de un video de redes sociales${o.topic?` sobre "${o.topic}"`:''}.
+Formato de TODAS: ${fmt}.
+Estilo visual: ${o.style||'realista, cinematográfico, con buena iluminación'}. Mantén el mismo estilo en todas${who.length?` y que cada personaje se vea siempre igual (${who.join(', ')})`:''}.
+No pongas texto, letras ni subtítulos dentro de las imágenes.
+Créalas una por una, en orden, y escribe arriba de cada una "Escena N" con su número. Si te detienes, continúa cuando te diga "sigue".
+
+${list.map(x=>`Escena ${x.n}: ${x.s.idea||('una imagen que ilustre: '+(x.s.text||'escena del video'))}${x.s.who?` (en esta escena habla: ${x.s.who})`:''}`).join('\n')}
+
+Al terminar todas, si puedes, junta las imágenes en un archivo ZIP con los nombres escena-01.png, escena-02.png… usando el número de cada escena.`}
+function openImgAI(){
+  const all=scenes.map((s,i)=>({s,n:i+1}));
+  if(!all.some(x=>x.s.text||x.s.idea))return toast('Primero crea las escenas (por ejemplo con 📝 Guion IA) para saber qué imágenes hacen falta.');
+  const g=guionState||{};
+  openProj('🎨 Imágenes con IA',`<div class="gpbox">
+   <p class="micro" style="margin:0;font-size:12px">Arma un prompt con la imagen que necesita <b>cada escena</b>, ábrelo en ChatGPT y, cuando tengas las imágenes, cárgalas aquí: <b>cada una se pone sola en su escena</b>.</p>
+   <div class="gpstep">1 · El prompt de imágenes</div>
+   <label class="check"><input type="checkbox" id="iaOnly" checked> Solo escenas que aún no tienen imagen o video</label>
+   <label style="margin-top:6px">Estilo de las imágenes<input id="iaStyle" value="${esc(g.iaStyle||'')}" placeholder="Ej: realista y cinematográfico, oscuro y misterioso, ilustración…"></label>
+   <div class="okmsg" id="iaCount" style="margin-top:6px"></div>
+   <details><summary class="micro" style="cursor:pointer">Ver el prompt</summary><textarea id="iaPrompt" readonly style="min-height:170px;margin-top:6px"></textarea></details>
+   <div class="row" style="margin-top:8px"><button class="btn primary" id="iaGo" style="justify-content:center">Ir a ChatGPT ↗</button><button class="btn" id="iaCopy" style="justify-content:center">📋 Copiar</button></div>
+   <button class="btn" id="iaFile" style="margin-top:6px;width:100%;justify-content:center">⬇️ Guardar como archivo</button>
+   <div class="gpstep">2 · Cuando tengas las imágenes</div>
+   <label class="btn primary" style="width:100%;justify-content:center">📥 Cargar imágenes en sus escenas<input type="file" id="iaIn" accept="image/*,.zip,application/zip" multiple hidden></label>
+   <div class="micro" style="font-size:12px;margin-top:6px">Puedes elegir varias imágenes o el ZIP. Si el nombre trae el número (escena-03.png, 3.jpg) va a esa escena; si no, se acomodan en orden de descarga en las escenas que falten.</div>
+  </div>`);
+  const pick=()=>all.filter(x=>!$('#iaOnly').checked||!x.s.kind);
+  const upd=()=>{const l=pick();guionState={...(guionState||{}),iaStyle:$('#iaStyle').value};$('#iaCount').textContent=l.length?`Se van a pedir ${l.length} ${l.length>1?'imágenes':'imagen'}: escena${l.length>1?'s':''} ${l.map(x=>x.n).join(', ')}.`:'Todas las escenas ya tienen imagen o video.';
+    $('#iaPrompt').value=l.length?imgPrompt(l,{topic:g.topic||(pctx&&pctx.titulo)||'',style:$('#iaStyle').value.trim()||g.style||''}):''};
+  $('#iaOnly').onchange=upd;$('#iaStyle').oninput=upd;upd();
+  $('#iaCopy').onclick=()=>{if(!$('#iaPrompt').value)return toast('No hay imágenes que pedir.');copyText($('#iaPrompt').value)};
+  $('#iaGo').onclick=()=>{const t=$('#iaPrompt').value;if(!t)return toast('No hay imágenes que pedir.');try{navigator.clipboard&&navigator.clipboard.writeText(t)}catch{}
+    window.open('https://chatgpt.com/?q='+encodeURIComponent(t),'_blank','noopener');toast('Abriendo ChatGPT… (también copié el prompt, por si no aparece escrito)',5000)};
+  $('#iaFile').onclick=()=>{const t=$('#iaPrompt').value;if(!t)return toast('No hay imágenes que pedir.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=`imagenes-${pick().length}-escenas.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  $('#iaIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await placeImages(fs)};
+}
+async function unzipImages(file){
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer),out=[];
+  let e=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('zip');let p=dv.getUint32(e+16,true);const n=dv.getUint16(e+10,true);
+  for(let k=0;k<n;k++){const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(buf.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(!/\.(png|jpe?g|webp|gif)$/i.test(name)||/(^|\/)(__MACOSX|\.)/.test(name))continue;
+    const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=buf.subarray(ds,ds+csize);let data;
+    if(method===0)data=raw;else if(method===8)data=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());else continue;
+    const ext=name.split('.').pop().toLowerCase();out.push(new File([data],name.split('/').pop(),{type:ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/'+ext,lastModified:k}))}
+  return out}
+async function placeImages(files){
+  let imgs=[];
+  for(const f of files){if(/\.zip$/i.test(f.name)||f.type==='application/zip'||f.type==='application/x-zip-compressed'){try{imgs.push(...await unzipImages(f))}catch{toast('No pude abrir ese ZIP.')}}else if(f.type.startsWith('image/')||/\.(png|jpe?g|webp|gif|heic)$/i.test(f.name))imgs.push(f)}
+  if(!imgs.length)return toast('No encontré imágenes.');
+  const numOf=f=>{const m=f.name.match(/(?:escena|scene|img|imagen)?[\s_-]*0*(\d{1,3})(?=\D*\.\w+$)/i);return m?+m[1]:null};
+  const withN=[],without=[];imgs.forEach(f=>{const n=numOf(f);if(n&&n>=1&&n<=scenes.length&&/escena|scene|imagen|img|^\s*0*\d{1,3}\s*\./i.test(f.name))withN.push([n,f]);else without.push(f)});
+  without.sort((a,b)=>(a.lastModified||0)-(b.lastModified||0));
+  const done=new Set();let placed=0,skipped=0;
+  closeProj();toast(`Colocando ${imgs.length} ${imgs.length>1?'imágenes':'imagen'}…`);
+  for(const [n,f] of withN.sort((a,b)=>a[0]-b[0])){const s=scenes[n-1];if(!s||s.locked||done.has(s)){skipped++;continue}await setMedia(s,f);done.add(s);placed++}
+  const free=scenes.filter(s=>!s.kind&&!s.locked&&!done.has(s));
+  for(const f of without){const s=free.shift();if(!s){skipped++;continue}await setMedia(s,f);done.add(s);placed++}
+  selectedId=[...done].pop()?.id||selectedId;draw();renderIdleSoon();
+  toast(`✓ ${placed} ${placed===1?'imagen':'imágenes'} en sus escenas${skipped?` · ${skipped} sin lugar (escenas llenas o con candado)`:''}`,6000)}
+$('#hdImgAI').onclick=openImgAI;
 
 /* ---------- música incluida (se compone en el teléfono) ---------- */
 const TRACKS={
