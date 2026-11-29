@@ -331,7 +331,7 @@ a.smallbtn{color:inherit;text-decoration:none}
         <p class="hint" style="margin:0 0 10px">Tu proyecto se guarda solo en este teléfono, con todas las fotos, videos y voces. Al volver a abrir la app sigue aquí.</p>
         <div class="fx-actions"><button class="smallbtn" id="newProject">🗑 Empezar nuevo</button><button class="smallbtn" id="saveProject">💾 Copia de seguridad</button><button class="smallbtn" id="loadProject">📂 Abrir copia</button><button class="smallbtn" id="importProject">🤖 Importar proyecto</button><input id="projectFile" type="file" accept="application/json,.json" hidden></div>
         <div class="fx-actions" style="margin-top:10px;align-items:center"><span class="micro" id="storageInfo"></span><button class="smallbtn hidden" id="optAll">⚡ Optimizar videos pesados</button></div>
-        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 38 · 27 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
+        <div class="fx-actions" style="margin-top:12px;align-items:center"><span class="micro">Versión 39 · 28 nov 2026</span><button class="smallbtn" id="updBtn">🔄 Buscar actualización</button></div>
         <p class="hint">La copia de seguridad <b>no es un video</b>: es un archivo para pasar tu proyecto a otro teléfono. Ábrelo solo con el botón “Abrir copia”. Para el video usa “Unir y exportar video”.</p>
       </details>
     </aside>
@@ -1345,7 +1345,8 @@ const blobIds=new WeakMap();let nextBid=Date.now(),savedKeys=new Set(),lastSig='
 function bid(b){if(!b)return'';let k=blobIds.get(b);if(!k){k='b'+(nextBid++);blobIds.set(b,k)}return k}
 function idb(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('creador-contenido',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
 async function tx(mode,fn){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),out=fn(st);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
-function projectMeta(){return{v:1,settings:{format:settings.format,textSize:settings.textSize,transition:settings.transition,motion:settings.motion,musicVol:settings.musicVol,musicName:settings.musicName,musicPreset:settings.musicPreset,ttsVoice:settings.ttsVoice,ttsVoiceEn:settings.ttsVoiceEn,music:bid(settings.musicBlob)},
+let guionState=null;
+function projectMeta(){return{v:1,guion:guionState,settings:{format:settings.format,textSize:settings.textSize,transition:settings.transition,motion:settings.motion,musicVol:settings.musicVol,musicName:settings.musicName,musicPreset:settings.musicPreset,ttsVoice:settings.ttsVoice,ttsVoiceEn:settings.ttsVoiceEn,music:bid(settings.musicBlob)},
   scenes:scenes.map(s=>({kind:s.kind,media:bid(s.mediaBlob),mediaName:s.mediaName,mediaDur:s.mediaDur,text:s.text,textPos:s.textPos,fit:s.fit,duration:s.duration,videoAudio:s.videoAudio,speedFit:s.speedFit,voiceId:s.voiceId,voiceLang:s.voiceLang,voiceText:s.voiceText,music:s.music,musicVol:s.musicVol,musicFile:bid(s.musicBlob),musicName:s.musicName,motion:s.motion,layers:(s.layers||[]).map(l=>({file:bid(l.blob),name:l.name,x:l.x,y:l.y,size:l.size,rot:l.rot,op:l.op,anim:l.anim,key:l.key})),locked:!!s.locked,who:s.who,idea:s.idea,clipStart:s.clipStart,clip:s.clip,lang:s.lang,textEs:s.textEs,textFor:s.textFor,fx:s.fx,audio:bid(s.audioBlob),audioName:s.audioName,audioDur:s.audioDur}))}}
 let saving=false;
 async function autosave(){
@@ -1371,6 +1372,7 @@ async function restore(){
   }catch(e){console.warn(e);return false}finally{restoring=false}
 }
 async function applyMeta(meta){
+    guionState=meta.guion||null;
     const getB=async k=>{if(!k)return null;const b=await tx('readonly',st=>st.get(k));if(b)blobIds.set(b,k);return b||null};
     scenes.forEach(x=>{revoke(x.mediaUrl);revoke(x.audioUrl)});scenes=[];
     const st=meta.settings||{};
@@ -1403,7 +1405,7 @@ async function archiveCurrent({name,c,tema}){
   try{await tx('readwrite',st=>{st.put(meta,'arch:'+id);return st.put([entry,...archives],'archives')})}catch(e){console.error(e);toast('No se pudo archivar.');return false}
   archives=[entry,...archives];recomputeArchived();updProjBtn();return entry;
 }
-function freshProject(){stopVoice();stopMusicPreview();scenes.forEach(x=>{revoke(x.mediaUrl);revoke(x.audioUrl)});scenes=[];settings.musicBlob=null;settings.musicName='';settings.musicPreset='';$('#result').classList.add('hidden');syncSettingsUI();add({});window.scrollTo({top:0,behavior:'smooth'})}
+function freshProject(){guionState=null;stopVoice();stopMusicPreview();scenes.forEach(x=>{revoke(x.mediaUrl);revoke(x.audioUrl)});scenes=[];settings.musicBlob=null;settings.musicName='';settings.musicPreset='';$('#result').classList.add('hidden');syncSettingsUI();add({});window.scrollTo({top:0,behavior:'smooth'})}
 async function openArchive(id){
   const e=archives.find(a=>a.id===id);let meta=null;try{meta=await tx('readonly',st=>st.get('arch:'+id))}catch{}
   if(!e||!meta)return toast('No encontré ese proyecto archivado.');
@@ -1667,7 +1669,8 @@ async function scriptToScenes(items,opt){
   if(opt.voices&&items.length){await sleep(700);$('#ttsAll').click()}
 }
 function openScriptTool(presetN){
-  let saved={};try{saved=JSON.parse(localStorage.getItem('guionPrompt')||'{}')}catch{}
+  const ctxKey=pctx?String(pctx.tema||'')+'|'+String(pctx.c??''):'';
+  let saved=guionState&&(guionState.ctx||'')===ctxKey?{...guionState}:{};
   if(presetN)saved.n=presetN;
   let tpls=tplLoad(),cur=tpls.find(t=>t.id===saved.tpl)||null,editing=null;
   const topic=saved.topic||(pctx&&pctx.titulo)||'';
@@ -1702,7 +1705,7 @@ function openScriptTool(presetN){
    <details style="margin-top:10px"><summary class="micro" style="cursor:pointer">💾 Copia de mis plantillas</summary><div class="row" style="margin-top:6px"><button class="btn" id="tpExport" style="justify-content:center">⬇️ Guardar archivo</button><label class="btn" style="justify-content:center">⬆️ Abrir archivo<input type="file" id="tpImport" accept=".json,application/json,text/plain" hidden></label></div></details>
   </div>`);
   const vals=()=>({tpl:cur?cur.id:'',topic:$('#gpTopic').value,chars:$('#gpChars').value,secs:Math.max(10,+$('#gpSecs').value||60),n:Math.max(2,Math.min(100,+$('#gpN').value||10)),style:$('#gpStyle').value});
-  const upd=()=>{const v=vals();$('#gpPrompt').value=buildScriptPrompt({...v,story:cur?cur.story:'',tplName:cur?cur.name:''});try{localStorage.setItem('guionPrompt',JSON.stringify(v))}catch{}
+  const upd=()=>{const v=vals();$('#gpPrompt').value=buildScriptPrompt({...v,story:cur?cur.story:'',tplName:cur?cur.name:''});guionState={...v,ctx:ctxKey};
     $('#tpCur').innerHTML=cur?`Plantilla: <b>${esc(cur.name)}</b> <button class="smallbtn" id="tpClear" style="padding:2px 7px">✕ quitar</button>`:'Sin plantilla: escribe el tema.';
     if($('#tpClear'))$('#tpClear').onclick=()=>{cur=null;drawList();upd()}};
   const drawList=()=>{const q=$('#tpSearch').value.trim().toLowerCase();const l=tpls.filter(t=>!q||(t.name+' '+t.story+' '+t.chars+' '+t.style).toLowerCase().includes(q));
